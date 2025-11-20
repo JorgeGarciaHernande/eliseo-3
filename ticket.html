@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Consulta de Ticket - Supermercado XYZ</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .ticket-container {
+            max-width: 500px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .ticket-card {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+        
+        .ticket-header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .ticket-header i {
+            font-size: 50px;
+            color: #4CAF50;
+            margin-bottom: 15px;
+        }
+        
+        .ticket-header h1 {
+            font-size: 24px;
+            color: #263238;
+            margin-bottom: 5px;
+        }
+        
+        .ticket-info {
+            background: #F5F7FA;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid #E0E0E0;
+        }
+        
+        .info-row:last-child {
+            border-bottom: none;
+        }
+        
+        .info-label {
+            font-weight: 600;
+            color: #263238;
+        }
+        
+        .info-value {
+            color: #78909C;
+        }
+        
+        .total-amount {
+            font-size: 32px;
+            color: #4CAF50;
+            font-weight: bold;
+            text-align: center;
+            margin: 20px 0;
+        }
+        
+        .products-list {
+            margin-top: 20px;
+        }
+        
+        .product-item {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            border: 1px solid #E0E0E0;
+        }
+        
+        .product-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+        }
+        
+        .product-name {
+            font-weight: 600;
+            color: #263238;
+        }
+        
+        .product-price {
+            font-weight: bold;
+            color: #4CAF50;
+        }
+        
+        .product-details {
+            font-size: 14px;
+            color: #78909C;
+        }
+        
+        .valid-badge {
+            background: #4CAF50;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 20px;
+            text-align: center;
+            margin-top: 20px;
+            font-weight: bold;
+        }
+        
+        .error-badge {
+            background: #F44336;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 20px;
+            text-align: center;
+            margin-top: 20px;
+            font-weight: bold;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #78909C;
+        }
+        
+        .back-button {
+            display: inline-block;
+            margin-top: 20px;
+            padding: 10px 20px;
+            background: #2196F3;
+            color: white;
+            text-decoration: none;
+            border-radius: 8px;
+            transition: all 0.3s;
+        }
+        
+        .back-button:hover {
+            background: #1976D2;
+            transform: translateY(-2px);
+        }
+    </style>
+</head>
+<body>
+    <div class="login-screen">
+        <div class="ticket-container">
+            <div class="ticket-card">
+                <div class="ticket-header">
+                    <i class="fas fa-receipt"></i>
+                    <h1>Consulta de Ticket</h1>
+                    <p style="color: #78909C;">Supermercado XYZ</p>
+                </div>
+                
+                <div id="ticketContent">
+                    <div class="loading">
+                        <i class="fas fa-spinner fa-spin" style="font-size: 30px; color: #4CAF50;"></i>
+                        <p>Cargando información del ticket...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Obtener ID del ticket de la URL
+        const urlParams = new URLSearchParams(window.location.search);
+        const ticketID = urlParams.get('id');
+        
+        if (ticketID) {
+            // Llamar al API para obtener info del ticket
+            fetch(`http://localhost:3000/api/ventas/${ticketID}`)
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success) {
+                        const venta = data.venta;
+                        const detalle = data.detalle;
+                        const pagos = data.pagos;
+                        
+                        document.getElementById('ticketContent').innerHTML = `
+                            <div class="ticket-info">
+                                <div class="info-row">
+                                    <span class="info-label">
+                                        <i class="fas fa-ticket-alt"></i> Ticket:
+                                    </span>
+                                    <span class="info-value">#${ticketID}</span>
+                                </div>
+                                <div class="info-row">
+                                    <span class="info-label">
+                                        <i class="fas fa-calendar"></i> Fecha:
+                                    </span>
+                                    <span class="info-value">${new Date(venta.FechaVenta).toLocaleDateString('es-MX')}</span>
+                                </div>
+                                <div class="info-row">
+                                    <span class="info-label">
+                                        <i class="fas fa-clock"></i> Hora:
+                                    </span>
+                                    <span class="info-value">${new Date(venta.FechaVenta).toLocaleTimeString('es-MX')}</span>
+                                </div>
+                                <div class="info-row">
+                                    <span class="info-label">
+                                        <i class="fas fa-user"></i> Cajero:
+                                    </span>
+                                    <span class="info-value">${venta.Cajero}</span>
+                                </div>
+                            </div>
+                            
+                            <div class="total-amount">
+                                $${parseFloat(venta.TotalVenta).toFixed(2)}
+                            </div>
+                            
+                            <div class="products-list">
+                                <h3 style="margin-bottom: 15px;">
+                                    <i class="fas fa-shopping-basket"></i> Productos
+                                </h3>
+                                ${detalle.map(item => `
+                                    <div class="product-item">
+                                        <div class="product-header">
+                                            <span class="product-name">${item.NombreProducto}</span>
+                                            <span class="product-price">$${parseFloat(item.Subtotal).toFixed(2)}</span>
+                                        </div>
+                                        <div class="product-details">
+                                            ${item.Cantidad} x $${parseFloat(item.PrecioUnitario).toFixed(2)}
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                            
+                            <div class="valid-badge">
+                                <i class="fas fa-check-circle"></i> Ticket Válido
+                            </div>
+                            
+                            <center>
+                                <a href="index.html" class="back-button">
+                                    <i class="fas fa-arrow-left"></i> Volver al Sistema
+                                </a>
+                            </center>
+                        `;
+                    } else {
+                        document.getElementById('ticketContent').innerHTML = `
+                            <div class="error-badge">
+                                <i class="fas fa-times-circle"></i> Ticket no encontrado
+                            </div>
+                            <center>
+                                <a href="index.html" class="back-button">
+                                    <i class="fas fa-arrow-left"></i> Volver al Sistema
+                                </a>
+                            </center>
+                        `;
+                    }
+                })
+                .catch(err => {
+                    console.error('Error:', err);
+                    document.getElementById('ticketContent').innerHTML = `
+                        <div class="error-badge">
+                            <i class="fas fa-exclamation-triangle"></i> Error al consultar el ticket
+                        </div>
+                        <center>
+                            <a href="index.html" class="back-button">
+                                <i class="fas fa-arrow-left"></i> Volver al Sistema
+                            </a>
+                        </center>
+                    `;
+                });
+        } else {
+            document.getElementById('ticketContent').innerHTML = `
+                <div class="error-badge">
+                    <i class="fas fa-exclamation-triangle"></i> ID de ticket inválido
+                </div>
+                <center>
+                    <a href="index.html" class="back-button">
+                        <i class="fas fa-arrow-left"></i> Volver al Sistema
+                    </a>
+                </center>
+            `;
+        }
+    </script>
+</body>
+</html>

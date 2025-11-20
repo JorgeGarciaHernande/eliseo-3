@@ -312,15 +312,34 @@ app.get('/api/ventas/:id', async (req, res) => {
                 WHERE V.VentaID = @ventaID
             `);
         
+        // =============================================
+        // ¡CONSULTA MODIFICADA! 
+        // Se agrega ProductoID y CantidadDevuelta
+        // =============================================
         const detalle = await pool.request()
             .input('ventaID', sql.Int, id)
             .query(`
-                SELECT  DV.ProductoID,P.NombreProducto, DV.Cantidad,DV.CantidadDevuelta, DV.PrecioUnitario, DV.Subtotal
+                SELECT 
+                    DV.ProductoID, -- ¡Importante!
+                    P.NombreProducto, 
+                    DV.Cantidad, 
+                    DV.PrecioUnitario, 
+                    DV.Subtotal,
+                    -- Calculamos el total devuelto previamente para este producto en esta venta
+                    ISNULL((
+                        SELECT SUM(DD.Cantidad)
+                        FROM Devoluciones D
+                        INNER JOIN DetalleDevoluciones DD ON D.DevolucionID = DD.DevolucionID
+                        WHERE D.VentaID = DV.VentaID AND DD.ProductoID = DV.ProductoID
+                    ), 0) AS CantidadDevuelta
                 FROM DetalleVentas DV
                 INNER JOIN Productos P ON DV.ProductoID = P.ProductoID
                 WHERE DV.VentaID = @ventaID
             `);
-        
+        // =============================================
+        // FIN DE LA MODIFICACIÓN
+        // =============================================
+            
         const pagos = await pool.request()
             .input('ventaID', sql.Int, id)
             .query(`
@@ -330,6 +349,10 @@ app.get('/api/ventas/:id', async (req, res) => {
                 WHERE PV.VentaID = @ventaID
             `);
         
+        if (venta.recordset.length === 0) {
+             return res.json({ success: false, message: 'Venta no encontrada' });
+        }
+
         res.json({ 
             success: true, 
             venta: venta.recordset[0],

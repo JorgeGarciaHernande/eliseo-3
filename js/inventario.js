@@ -130,6 +130,20 @@ async function guardarProducto(e) {
         stockInicial: parseFloat(document.getElementById('productoStockInicial').value),
         stockMinimo: parseFloat(document.getElementById('productoStockMinimo').value)
     };
+
+    // --- ¡NUEVA VALIDACIÓN! ---
+    // Comprueba si los valores son números válidos antes de comparar
+    if (isNaN(producto.precioVenta) || isNaN(producto.precioCosto)) {
+        showNotification('Error: Precio de Costo y Venta deben ser números.', 'error');
+        return; // Detiene la ejecución
+    }
+
+    // Comprueba que la venta no sea menor al costo
+    if (producto.precioVenta < producto.precioCosto) {
+        showNotification('Error: El Precio de Venta no puede ser menor al Precio de Costo.', 'error');
+        return; // Detiene la ejecución
+    }
+    // --- FIN DE LA VALIDACIÓN ---
     
     try {
         let response;

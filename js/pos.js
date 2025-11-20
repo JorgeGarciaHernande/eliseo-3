@@ -108,6 +108,22 @@ function seleccionarFormaPago(id) {
     selectedFormaPago = id;
     document.querySelectorAll('.payment-option').forEach(opt => opt.classList.remove('active'));
     event.target.classList.add('active');
+
+    const montoRecibidoInput = document.getElementById('montoRecibido');
+    const formaPago = formasPagoDisponibles.find(fp => fp.FormaPagoID === id);
+    
+    if (!formaPago) return;
+
+    if (formaPago.NombreFormaPago.trim().toLowerCase() === 'efectivo') {
+        montoRecibidoInput.disabled = false;
+        montoRecibidoInput.value = '';
+        montoRecibidoInput.focus();
+    } else {
+        const total = cart.reduce((sum, item) => sum + (item.precioUnitario * item.cantidad), 0);
+        montoRecibidoInput.disabled = true; 
+        montoRecibidoInput.value = total.toFixed(2); 
+    }
+    calcularCambio();
 }
 
 function setupPOSEvents() {
@@ -124,7 +140,7 @@ function calcularCambio() {
     const total = cart.reduce((sum, item) => sum + (item.precioUnitario * item.cantidad), 0);
     const recibido = parseFloat(document.getElementById('montoRecibido').value) || 0;
     const cambio = recibido - total;
-    document.getElementById('cambioAmount').textContent = formatMoney(Math.max(0, cambio));
+    document.getElementById('cambioAmount').textContent = formatMoney(cambio < 0 ? 0 : cambio);
 }
 
 function limpiarCarrito() {
@@ -132,6 +148,10 @@ function limpiarCarrito() {
     renderCarrito();
     document.getElementById('montoRecibido').value = '';
     document.getElementById('cambioAmount').textContent = '$0.00';
+    
+    document.getElementById('montoRecibido').disabled = false;
+    selectedFormaPago = null;
+    document.querySelectorAll('.payment-option').forEach(opt => opt.classList.remove('active'));
 }
 
 async function finalizarVenta() {
@@ -172,28 +192,230 @@ async function finalizarVenta() {
 }
 
 function generarTicketPDF(ventaID, items, total, recibido) {
-    const { jsPDF } = window.jspdf;
-    const doc = new jsPDF({ format: [80, 200] });
+    // Verificar que PDFMake esté cargado
+    if (typeof pdfMake === 'undefined') {
+        console.error('PDFMake no está cargado');
+        alert('Error: No se puede generar el ticket. Recarga la página.');
+        return;
+    }
+
+    const docDefinition = {
+        pageSize: {
+            width: 226.77, // 80mm
+            height: 'auto'
+        },
+        pageMargins: [10, 10, 10, 10],
+        content: [
+            // ENCABEZADO
+            {
+                text: 'TIENDA DON PACO',
+                style: 'header',
+                alignment: 'center',
+                margin: [0, 0, 0, 5]
+            },
+            {
+                text: 'RFC: XXXX000000XXX',
+                alignment: 'center',
+                fontSize: 8,
+                margin: [0, 0, 0, 2]
+            },
+            {
+                text: 'Av. Principal #123, Col. Centro',
+                alignment: 'center',
+                fontSize: 8,
+                margin: [0, 0, 0, 2]
+            },
+            {
+                text: 'Tel: (81) 1234-5678',
+                alignment: 'center',
+                fontSize: 8,
+                margin: [0, 0, 0, 5]
+            },
+            
+            // LÍNEA
+            {
+                canvas: [{
+                    type: 'line',
+                    x1: 0, y1: 0,
+                    x2: 206.77, y2: 0,
+                    lineWidth: 1,
+                    dash: { length: 2 }
+                }],
+                margin: [0, 5, 0, 5]
+            },
+            
+            // INFO VENTA
+            {
+                columns: [
+                    { text: `Ticket: #${ventaID}`, fontSize: 9, width: '50%', bold: true },
+                    { text: `Fecha: ${new Date().toLocaleDateString('es-MX')}`, fontSize: 9, width: '50%', alignment: 'right' }
+                ],
+                margin: [0, 0, 0, 2]
+            },
+            {
+                columns: [
+                    { text: `Cajero: ${currentUser.nombre}`, fontSize: 8, width: '50%' },
+                    { text: `Hora: ${new Date().toLocaleTimeString('es-MX')}`, fontSize: 8, width: '50%', alignment: 'right' }
+                ],
+                margin: [0, 0, 0, 5]
+            },
+            
+            // LÍNEA
+            {
+                canvas: [{
+                    type: 'line',
+                    x1: 0, y1: 0,
+                    x2: 206.77, y2: 0,
+                    lineWidth: 1,
+                    dash: { length: 2 }
+                }],
+                margin: [0, 5, 0, 5]
+            },
+            
+            // PRODUCTOS
+            {
+                text: 'ARTÍCULOS',
+                style: 'subheader',
+                margin: [0, 0, 0, 5]
+            },
+            
+            // LISTA DE PRODUCTOS
+            ...items.map(item => [
+                {
+                    text: item.nombre,
+                    fontSize: 9,
+                    bold: true,
+                    margin: [0, 2, 0, 1]
+                },
+                {
+                    columns: [
+                        { 
+                            text: `  ${item.cantidad} x ${formatMoney(item.precioUnitario)}`, 
+                            fontSize: 9,
+                            width: '60%'
+                        },
+                        { 
+                            text: formatMoney(item.precioUnitario * item.cantidad), 
+                            fontSize: 9,
+                            width: '40%',
+                            alignment: 'right',
+                            bold: true
+                        }
+                    ],
+                    margin: [0, 0, 0, 3]
+                }
+            ]).flat(),
+            
+            // LÍNEA
+            {
+                canvas: [{
+                    type: 'line',
+                    x1: 0, y1: 0,
+                    x2: 206.77, y2: 0,
+                    lineWidth: 1
+                }],
+                margin: [0, 5, 0, 5]
+            },
+            
+            // TOTALES
+            {
+                columns: [
+                    { text: 'SUBTOTAL:', fontSize: 10, width: '60%', alignment: 'right' },
+                    { text: formatMoney(total), fontSize: 10, width: '40%', alignment: 'right' }
+                ],
+                margin: [0, 2, 0, 2]
+            },
+            {
+                columns: [
+                    { text: 'TOTAL:', fontSize: 13, bold: true, width: '60%', alignment: 'right' },
+                    { text: formatMoney(total), fontSize: 13, bold: true, width: '40%', alignment: 'right' }
+                ],
+                margin: [0, 2, 0, 5]
+            },
+            
+            // LÍNEA
+            {
+                canvas: [{
+                    type: 'line',
+                    x1: 0, y1: 0,
+                    x2: 206.77, y2: 0,
+                    lineWidth: 1,
+                    dash: { length: 2 }
+                }],
+                margin: [0, 5, 0, 5]
+            },
+            
+            // PAGO
+            {
+                columns: [
+                    { text: 'Efectivo Recibido:', fontSize: 10, width: '60%', alignment: 'right' },
+                    { text: formatMoney(recibido), fontSize: 10, width: '40%', alignment: 'right' }
+                ],
+                margin: [0, 2, 0, 2]
+            },
+            {
+                columns: [
+                    { text: 'CAMBIO:', fontSize: 11, bold: true, width: '60%', alignment: 'right' },
+                    { text: formatMoney(recibido - total), fontSize: 11, bold: true, width: '40%', alignment: 'right' }
+                ],
+                margin: [0, 2, 0, 8]
+            },
+            
+            // LÍNEA
+            {
+                canvas: [{
+                    type: 'line',
+                    x1: 0, y1: 0,
+                    x2: 206.77, y2: 0,
+                    lineWidth: 1,
+                    dash: { length: 2 }
+                }],
+                margin: [0, 5, 0, 10]
+            },
+            
+            // PIE DE PÁGINA
+            {
+                text: '¡GRACIAS POR SU COMPRA!',
+                alignment: 'center',
+                fontSize: 12,
+                bold: true,
+                margin: [0, 5, 0, 3]
+            },
+            {
+                text: 'Vuelva Pronto',
+                alignment: 'center',
+                fontSize: 10,
+                margin: [0, 0, 0, 5]
+            },
+            {
+                text: `Ticket #${ventaID} | ${new Date().toLocaleDateString('es-MX')} ${new Date().toLocaleTimeString('es-MX')}`,
+                alignment: 'center',
+                fontSize: 7,
+                color: '#999',
+                margin: [0, 5, 0, 10]
+            }
+        ],
+        styles: {
+            header: {
+                fontSize: 16,
+                bold: true
+            },
+            subheader: {
+                fontSize: 11,
+                bold: true
+            }
+        },
+        defaultStyle: {
+            fontSize: 9
+        }
+    };
     
-    doc.setFontSize(12);
-    doc.text('TICKET DE VENTA', 10, 10);
-    doc.setFontSize(8);
-    doc.text(`Venta #${ventaID}`, 10, 20);
-    doc.text(`Fecha: ${new Date().toLocaleString()}`, 10, 25);
-    doc.text('----------------------------', 10, 30);
-    
-    let y = 35;
-    items.forEach(item => {
-        doc.text(`${item.nombre}`, 10, y);
-        doc.text(`${item.cantidad} x ${formatMoney(item.precioUnitario)}`, 10, y + 5);
-        y += 10;
-    });
-    
-    doc.text('----------------------------', 10, y);
-    doc.setFontSize(10);
-    doc.text(`TOTAL: ${formatMoney(total)}`, 10, y + 10);
-    doc.text(`Recibido: ${formatMoney(recibido)}`, 10, y + 15);
-    doc.text(`Cambio: ${formatMoney(recibido - total)}`, 10, y + 20);
-    
-    doc.save(`ticket-${ventaID}.pdf`);
+    // Generar PDF
+    try {
+        pdfMake.createPdf(docDefinition).download(`ticket-${ventaID}.pdf`);
+        console.log('Ticket PDF generado:', ventaID);
+    } catch (error) {
+        console.error('Error generando PDF:', error);
+        alert('Error al generar el ticket PDF');
+    }
 }
