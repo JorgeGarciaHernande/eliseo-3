@@ -298,7 +298,7 @@ app.get('/api/ventas/hoy', async (req, res) => {
     }
 });
 
-// Detalle de una venta
+// Detalle de una venta - VERSIÓN SIMPLE SIN DEVOLUCIONES PARCIALES
 app.get('/api/ventas/:id', async (req, res) => {
     try {
         const { id } = req.params;
@@ -312,33 +312,23 @@ app.get('/api/ventas/:id', async (req, res) => {
                 WHERE V.VentaID = @ventaID
             `);
         
-        // =============================================
-        // ¡CONSULTA MODIFICADA! 
-        // Se agrega ProductoID y CantidadDevuelta
-        // =============================================
+        if (venta.recordset.length === 0) {
+            return res.json({ success: false, message: 'Venta no encontrada' });
+        }
+        
         const detalle = await pool.request()
             .input('ventaID', sql.Int, id)
             .query(`
                 SELECT 
-                    DV.ProductoID, -- ¡Importante!
+                    DV.ProductoID,
                     P.NombreProducto, 
                     DV.Cantidad, 
                     DV.PrecioUnitario, 
-                    DV.Subtotal,
-                    -- Calculamos el total devuelto previamente para este producto en esta venta
-                    ISNULL((
-                        SELECT SUM(DD.Cantidad)
-                        FROM Devoluciones D
-                        INNER JOIN DetalleDevoluciones DD ON D.DevolucionID = DD.DevolucionID
-                        WHERE D.VentaID = DV.VentaID AND DD.ProductoID = DV.ProductoID
-                    ), 0) AS CantidadDevuelta
+                    DV.Subtotal
                 FROM DetalleVentas DV
                 INNER JOIN Productos P ON DV.ProductoID = P.ProductoID
                 WHERE DV.VentaID = @ventaID
             `);
-        // =============================================
-        // FIN DE LA MODIFICACIÓN
-        // =============================================
             
         const pagos = await pool.request()
             .input('ventaID', sql.Int, id)
@@ -348,10 +338,6 @@ app.get('/api/ventas/:id', async (req, res) => {
                 INNER JOIN FormasPago FP ON PV.FormaPagoID = FP.FormaPagoID
                 WHERE PV.VentaID = @ventaID
             `);
-        
-        if (venta.recordset.length === 0) {
-             return res.json({ success: false, message: 'Venta no encontrada' });
-        }
 
         res.json({ 
             success: true, 
@@ -361,7 +347,10 @@ app.get('/api/ventas/:id', async (req, res) => {
         });
     } catch (err) {
         console.error('Error obteniendo detalle de venta:', err);
-        res.status(500).json({ success: false, message: 'Error obteniendo detalle' });
+        res.status(500).json({ 
+            success: false, 
+            message: 'Error obteniendo detalle de venta'
+        });
     }
 });
 
